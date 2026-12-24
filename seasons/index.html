@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e7">
+  <title>老宅四时 · 廊前苹果树</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #28352e;
+      background: #f5f1e7;
+    }
+    * { box-sizing: border-box }
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      padding: 32px 22px;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 30%, #fcfaf3, #f2eee2 65%, #e9e3d5);
+    }
+    main { width: min(100%, 330px) }
+    h1 {
+      margin: 0 0 36px;
+      font: 600 clamp(32px, 9vw, 42px)/1.3 "Baskervville", "Songti SC", "STSong", serif;
+      letter-spacing: .14em;
+    }
+    label { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 550 }
+    input, button { width: 100%; min-height: 48px; border-radius: 5px; font: inherit }
+    input { border: 1px solid #aaa99b; background: #fffcf5; color: inherit; padding: 10px 13px }
+    button { margin-top: 15px; border: 0; background: #2c493b; color: #fffdf6; font-weight: 600; cursor: pointer }
+    button:disabled { opacity: .6; cursor: wait }
+    button:focus-visible, input:focus-visible { outline: 2px solid #956126; outline-offset: 3px }
+    input[aria-invalid="true"] { border-color: #904b3c }
+    #status { margin: 12px 0 0; min-height: 1.6em; line-height: 1.6; font-size: 14px; color: #804539 }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>老宅四时</h1>
+    <form id="gate" autocomplete="off">
+      <label for="password">访问密码</label>
+      <input type="password" id="password" required autocomplete="off" autocapitalize="none"
+             spellcheck="false" aria-describedby="status">
+      <button type="submit" disabled>进入四季漫游</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+    <noscript>请在浏览器中启用 JavaScript，再打开漫游。</noscript>
+  </main>
+  <script>
+    (() => {
+      const form = document.querySelector("#gate");
+      const input = document.querySelector("#password");
+      const button = form.querySelector("button");
+      const status = document.querySelector("#status");
+      if (!window.crypto?.subtle || !window.DecompressionStream) {
+        status.textContent = "请使用较新版本的浏览器，通过 HTTPS 链接访问。";
+        return;
+      }
+      let encrypted;
+      button.disabled = false;
+      input.addEventListener("input", () => {
+        input.removeAttribute("aria-invalid");
+        status.textContent = "";
+      });
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (button.disabled || !input.value.length) return;
+        button.disabled = true;
+        input.readOnly = true;
+        button.textContent = "正在打开…";
+        status.textContent = "";
+        try {
+          if (!encrypted) {
+            const chunks = await Promise.all([14801164, 14801163].map(async (size, i) => {
+              const response = await fetch("./tour-" + (i+1) + ".bin?v=65979a09d64f7754");
+              if (!response.ok) throw new Error("download");
+              const chunk = new Uint8Array(await response.arrayBuffer());
+              if (chunk.length !== size) throw new Error("download");
+              return chunk;
+            }));
+            const bytes = new Uint8Array(29602327);
+            bytes.set(chunks[0]);
+            bytes.set(chunks[1], chunks[0].length);
+            encrypted = bytes;
+          }
+          const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(input.value),
+            "PBKDF2", false, ["deriveKey"]);
+          const key = await crypto.subtle.deriveKey({
+            name: "PBKDF2", hash: "SHA-256", salt: encrypted.subarray(0, 16), iterations: 600000
+          }, material, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+          let compressed;
+          try {
+            compressed = await crypto.subtle.decrypt({
+              name: "AES-GCM", iv: encrypted.subarray(16, 28), tagLength: 128
+            }, key, encrypted.subarray(28));
+          } catch {
+            input.setAttribute("aria-invalid", "true");
+            status.textContent = "密码不正确，请再试一次。";
+            input.focus();
+            input.select();
+            return;
+          }
+          const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+          const html = await new Response(stream).text();
+          input.value = "";
+          document.open();
+          document.write(html);
+          document.close();
+        } catch {
+          encrypted = undefined;
+          status.textContent = "漫游加载失败，请检查网络后重试。";
+        } finally {
+          if (form.isConnected) {
+            input.readOnly = false;
+            button.disabled = false;
+            button.textContent = "进入四季漫游";
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
