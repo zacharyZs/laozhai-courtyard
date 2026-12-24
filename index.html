@@ -75,7 +75,7 @@
         status.textContent = "";
         try {
           if (!encrypted) {
-            const response = await fetch("./tour.bin?v=809ce18");
+            const response = await fetch("./tour.bin?v=72c3e087d3d3");
             if (!response.ok) throw new Error("download");
             const bytes = new Uint8Array(await response.arrayBuffer());
             if (bytes.length < 44) throw new Error("download");
